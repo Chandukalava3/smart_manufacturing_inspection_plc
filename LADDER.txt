@@ -1,0 +1,163 @@
+===== MainRoutine =====
+
+Rung 0: Load timer presets (ms) and FIFO length on first scan.
+    XIC(S:FS)[MOV(100,Settle_Tmr.PRE),MOV(10000,Lost_Tmr.PRE),MOV(5000,Block_Insp_Tmr.PRE),MOV(5000,Block_Rej_Tmr.PRE),MOV(1000,Extend_Tmr.PRE),MOV(1000,Retract_Tmr.PRE),MOV(20,Track_Ctrl.LEN)];
+
+Rung 1: Run / stop control.
+    JSR(Control,0);
+
+Rung 2: Inspect parts and record results.
+    JSR(Inspection,0);
+
+Rung 3: Reject station and counters.
+    JSR(Reject,0);
+
+Rung 4: Fault detection.
+    JSR(Faults,0);
+
+Rung 5: Outputs.
+    JSR(Outputs,0);
+
+===== Control =====
+
+Rung 0: Start / seal-in. Stop, E-stop or any fault drops the line.
+    [XIC(Start_PB),XIC(Running)]XIC(Stop_PB)XIC(EStop_OK)XIO(Fault)OTE(Running);
+
+Rung 1: Reset a fault only with E-stop healthy, both sensors clear and pusher home.
+    XIC(Reset_PB)XIC(EStop_OK)XIO(PE_Inspect)XIO(PE_Reject)XIC(Pusher_Home)[OTU(Fault),MOV(0,Fault_Code),OTU(Push),RES(Lost_Tmr)];
+
+Rung 2: Operator has emptied the belt: count what was removed and clear tracking.
+    XIC(Clear_PB)ONS(ONS_Clear)XIO(Running)[ADD(Removed_Count,Track_Ctrl.POS,Removed_Count),RES(Track_Ctrl)];
+
+===== Inspection =====
+
+Rung 0: Wait for the part to settle. Not gated by Running, so a restart cannot count it twice.
+    XIC(PE_Inspect)TON(Settle_Tmr,?,?);
+
+Rung 1: One pulse per part.
+    XIC(Settle_Tmr.DN)ONS(ONS_Insp)XIC(Running)OTE(Inspect_Now);
+
+Rung 2: Fail unless every check passes.
+    XIC(Inspect_Now)MOV(2,Result);
+
+Rung 3: Pass.
+    XIC(Inspect_Now)XIC(Height_OK)XIC(Surface_OK)MOV(1,Result);
+
+Rung 4: No room to track the part: stop.
+    XIC(Inspect_Now)GEQ(Track_Ctrl.POS,Track_Ctrl.LEN)[OTL(Fault),MOV(3,Fault_Code)];
+
+Rung 5: Store the result and count the part.
+    XIC(Inspect_Now)LES(Track_Ctrl.POS,Track_Ctrl.LEN)[FFL(Result,Track_FIFO[0],Track_Ctrl,?,?),CTU(Total_Cnt,?,?)];
+
+Rung 6: Re-arm the counter.
+    XIO(Inspect_Now)OTU(Total_Cnt.CU);
+
+===== Reject =====
+
+Rung 0: One pulse per part arriving at the reject station.
+    XIC(PE_Reject)ONS(ONS_Rej)OTE(Reject_Arrival);
+
+Rung 1: A part nobody inspected: stop.
+    XIC(Reject_Arrival)XIC(Running)EQU(Track_Ctrl.POS,0)[OTL(Fault),MOV(2,Fault_Code)];
+
+Rung 2: Is there a tracked part to take out of the FIFO?
+    XIC(Reject_Arrival)XIC(Running)GRT(Track_Ctrl.POS,0)OTE(Unload);
+
+Rung 3: Take the oldest result.
+    XIC(Unload)FFU(Track_FIFO[0],Exit_Result,Track_Ctrl,?,?);
+
+Rung 4: Passed part continues.
+    XIC(Unload)EQU(Exit_Result,1)CTU(Good_Cnt,?,?);
+
+Rung 5: Failed part: start the reject stroke.
+    XIC(Unload)EQU(Exit_Result,2)[OTL(Push),CTU(Reject_Cnt,?,?)];
+
+Rung 6: Stroke ends when the pusher reports extended.
+    XIC(Pusher_Out)OTU(Push);
+
+===== Faults =====
+
+Rung 0: E-stop.
+    XIO(EStop_OK)[OTL(Fault),MOV(1,Fault_Code),OTU(Push)];
+
+Rung 1: Restart the lost-part timer at every arrival.
+    XIC(Reject_Arrival)RES(Lost_Tmr);
+
+Rung 2: Parts in transit but none arriving.
+    XIC(Running)GRT(Track_Ctrl.POS,0)TON(Lost_Tmr,?,?);
+
+Rung 3: Lost part or jam.
+    XIC(Lost_Tmr.DN)[OTL(Fault),MOV(4,Fault_Code)];
+
+Rung 4: Inspection sensor covered too long.
+    XIC(Running)XIC(PE_Inspect)TON(Block_Insp_Tmr,?,?);
+
+Rung 5: Reject sensor covered too long.
+    XIC(Running)XIC(PE_Reject)TON(Block_Rej_Tmr,?,?);
+
+Rung 6: Blocked sensor.
+    [XIC(Block_Insp_Tmr.DN),XIC(Block_Rej_Tmr.DN)][OTL(Fault),MOV(5,Fault_Code)];
+
+Rung 7: Pusher told to extend.
+    XIC(Push)XIO(Pusher_Out)TON(Extend_Tmr,?,?);
+
+Rung 8: Pusher told to retract.
+    XIO(Push)XIO(Pusher_Home)XIC(EStop_OK)TON(Retract_Tmr,?,?);
+
+Rung 9: Pusher did not move.
+    [XIC(Extend_Tmr.DN),XIC(Retract_Tmr.DN)][OTL(Fault),MOV(6,Fault_Code),OTU(Push)];
+
+===== Outputs =====
+
+Rung 0: A fault found this scan stops the belt at once.
+    XIC(Running)XIO(Fault)OTE(Conveyor);
+
+Rung 1: Pusher.
+    XIC(Push)XIC(EStop_OK)XIO(Fault)OTE(Reject_Sol);
+
+Rung 2: Green light.
+    XIC(Conveyor)OTE(Light_Green);
+
+Rung 3: Red light.
+    XIC(Fault)OTE(Light_Red);
+
+===== Tags =====
+Start_PB                BOOL      Input: start pushbutton (NO)
+Stop_PB                 BOOL      Input: stop pushbutton (NC, 1 = not pressed)
+EStop_OK                BOOL      Input: E-stop circuit healthy (NC, 1 = healthy)
+Reset_PB                BOOL      Input: fault reset pushbutton
+Clear_PB                BOOL      Input: clear tracking after the belt has been emptied by hand
+PE_Inspect              BOOL      Input: part at inspection station
+PE_Reject               BOOL      Input: part at reject station
+Height_OK               BOOL      Input: height check passed
+Surface_OK              BOOL      Input: surface / vision check passed
+Pusher_Home             BOOL      Input: pusher retracted
+Pusher_Out              BOOL      Input: pusher extended
+Conveyor                BOOL      Output: conveyor motor
+Reject_Sol              BOOL      Output: reject pusher solenoid
+Light_Green             BOOL      Output: Light_Green stack light
+Light_Red               BOOL      Output: Light_Red stack light
+Running                 BOOL      Line is running
+Fault                   BOOL      Latched fault
+Push                    BOOL      Reject stroke in progress
+Inspect_Now             BOOL      New part edge at Inspect_Now station
+Reject_Arrival          BOOL      New part edge at Reject_Arrival station
+Unload                  BOOL      A tracked part is leaving the FIFO this scan
+ONS_Insp                BOOL      One-shot storage
+ONS_Rej                 BOOL      One-shot storage
+ONS_Clear               BOOL      One-shot storage
+Result                  DINT      Result of the part being inspected: 1 = pass, 2 = fail
+Exit_Result             DINT      Result of the part now at the reject station
+Track_FIFO              DINT[20]  Results of parts between inspection and reject station, oldest first
+Track_Ctrl              CONTROL   FIFO control; .POS = parts in transit
+Fault_Code              DINT      0 none, 1 E-stop, 2 untracked part, 3 tracking full, 4 part lost, 5 sensor blocked, 6 pusher
+Total_Cnt               COUNTER   Total_Cnt parts
+Good_Cnt                COUNTER   Good_Cnt parts
+Reject_Cnt              COUNTER   Reject_Cnt parts
+Removed_Count           DINT      Parts removed by hand with Clear_PB
+Settle_Tmr              TIMER     Sensor settle time before reading the checks
+Lost_Tmr                TIMER     Longest wait for the next tracked part
+Block_Insp_Tmr          TIMER     Longest time a sensor may stay covered: Block_Insp_Tmr
+Block_Rej_Tmr           TIMER     Longest time a sensor may stay covered: Block_Rej_Tmr
+Extend_Tmr              TIMER     Longest pusher Extend_Tmr time
+Retract_Tmr             TIMER     Longest pusher Retract_Tmr time

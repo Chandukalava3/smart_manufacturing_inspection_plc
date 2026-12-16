@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="33.00" TargetName="InspectionLine" TargetType="Program" ContainsContext="true" ExportOptions="References NoRawData DecoratedData Context">
+<Controller Use="Context" Name="PLC">
+<Programs Use="Context">
+<Program Use="Target" Name="InspectionLine" TestEdits="false" MainRoutineName="MainRoutine" Disabled="false">
+<Tags>
+<Tag Name="Start_PB" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: start pushbutton (NO)]]></Description></Tag>
+<Tag Name="Stop_PB" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: stop pushbutton (NC, 1 = not pressed)]]></Description></Tag>
+<Tag Name="EStop_OK" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: E-stop circuit healthy (NC, 1 = healthy)]]></Description></Tag>
+<Tag Name="Reset_PB" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: fault reset pushbutton]]></Description></Tag>
+<Tag Name="Clear_PB" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: clear tracking after the belt has been emptied by hand]]></Description></Tag>
+<Tag Name="PE_Inspect" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: part at inspection station]]></Description></Tag>
+<Tag Name="PE_Reject" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: part at reject station]]></Description></Tag>
+<Tag Name="Height_OK" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: height check passed]]></Description></Tag>
+<Tag Name="Surface_OK" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: surface / vision check passed]]></Description></Tag>
+<Tag Name="Pusher_Home" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: pusher retracted]]></Description></Tag>
+<Tag Name="Pusher_Out" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Input: pusher extended]]></Description></Tag>
+<Tag Name="Conveyor" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Output: conveyor motor]]></Description></Tag>
+<Tag Name="Reject_Sol" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Output: reject pusher solenoid]]></Description></Tag>
+<Tag Name="Light_Green" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Output: Light_Green stack light]]></Description></Tag>
+<Tag Name="Light_Red" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Output: Light_Red stack light]]></Description></Tag>
+<Tag Name="Running" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Line is running]]></Description></Tag>
+<Tag Name="Fault" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Latched fault]]></Description></Tag>
+<Tag Name="Push" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[Reject stroke in progress]]></Description></Tag>
+<Tag Name="Inspect_Now" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[New part edge at Inspect_Now station]]></Description></Tag>
+<Tag Name="Reject_Arrival" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[New part edge at Reject_Arrival station]]></Description></Tag>
+<Tag Name="Unload" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[A tracked part is leaving the FIFO this scan]]></Description></Tag>
+<Tag Name="ONS_Insp" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[One-shot storage]]></Description></Tag>
+<Tag Name="ONS_Rej" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[One-shot storage]]></Description></Tag>
+<Tag Name="ONS_Clear" TagType="Base" DataType="BOOL" ExternalAccess="Read/Write"><Description><![CDATA[One-shot storage]]></Description></Tag>
+<Tag Name="Result" TagType="Base" DataType="DINT" ExternalAccess="Read/Write"><Description><![CDATA[Result of the part being inspected: 1 = pass, 2 = fail]]></Description></Tag>
+<Tag Name="Exit_Result" TagType="Base" DataType="DINT" ExternalAccess="Read/Write"><Description><![CDATA[Result of the part now at the reject station]]></Description></Tag>
+<Tag Name="Track_FIFO" TagType="Base" DataType="DINT" Dimensions="20" ExternalAccess="Read/Write"><Description><![CDATA[Results of parts between inspection and reject station, oldest first]]></Description></Tag>
+<Tag Name="Track_Ctrl" TagType="Base" DataType="CONTROL" ExternalAccess="Read/Write"><Description><![CDATA[FIFO control; .POS = parts in transit]]></Description></Tag>
+<Tag Name="Fault_Code" TagType="Base" DataType="DINT" ExternalAccess="Read/Write"><Description><![CDATA[0 none, 1 E-stop, 2 untracked part, 3 tracking full, 4 part lost, 5 sensor blocked, 6 pusher]]></Description></Tag>
+<Tag Name="Total_Cnt" TagType="Base" DataType="COUNTER" ExternalAccess="Read/Write"><Description><![CDATA[Total_Cnt parts]]></Description></Tag>
+<Tag Name="Good_Cnt" TagType="Base" DataType="COUNTER" ExternalAccess="Read/Write"><Description><![CDATA[Good_Cnt parts]]></Description></Tag>
+<Tag Name="Reject_Cnt" TagType="Base" DataType="COUNTER" ExternalAccess="Read/Write"><Description><![CDATA[Reject_Cnt parts]]></Description></Tag>
+<Tag Name="Removed_Count" TagType="Base" DataType="DINT" ExternalAccess="Read/Write"><Description><![CDATA[Parts removed by hand with Clear_PB]]></Description></Tag>
+<Tag Name="Settle_Tmr" TagType="Base" DataType="TIMER" ExternalAccess="Read/Write"><Description><![CDATA[Sensor settle time before reading the checks]]></Description></Tag>
+<Tag Name="Lost_Tmr" TagType="Base" DataType="TIMER" ExternalAccess="Read/Write"><Description><![CDATA[Longest wait for the next tracked part]]></Description></Tag>
+<Tag Name="Block_Insp_Tmr" TagType="Base" DataType="TIMER" ExternalAccess="Read/Write"><Description><![CDATA[Longest time a sensor may stay covered: Block_Insp_Tmr]]></Description></Tag>
+<Tag Name="Block_Rej_Tmr" TagType="Base" DataType="TIMER" ExternalAccess="Read/Write"><Description><![CDATA[Longest time a sensor may stay covered: Block_Rej_Tmr]]></Description></Tag>
+<Tag Name="Extend_Tmr" TagType="Base" DataType="TIMER" ExternalAccess="Read/Write"><Description><![CDATA[Longest pusher Extend_Tmr time]]></Description></Tag>
+<Tag Name="Retract_Tmr" TagType="Base" DataType="TIMER" ExternalAccess="Read/Write"><Description><![CDATA[Longest pusher Retract_Tmr time]]></Description></Tag>
+</Tags>
+<Routines>
+<Routine Name="MainRoutine" Type="RLL">
+<RLLContent>
+<Rung Number="0" Type="N"><Comment><![CDATA[Load timer presets (ms) and FIFO length on first scan.]]></Comment><Text><![CDATA[XIC(S:FS)[MOV(100,Settle_Tmr.PRE),MOV(10000,Lost_Tmr.PRE),MOV(5000,Block_Insp_Tmr.PRE),MOV(5000,Block_Rej_Tmr.PRE),MOV(1000,Extend_Tmr.PRE),MOV(1000,Retract_Tmr.PRE),MOV(20,Track_Ctrl.LEN)];]]></Text></Rung>
+<Rung Number="1" Type="N"><Comment><![CDATA[Run / stop control.]]></Comment><Text><![CDATA[JSR(Control,0);]]></Text></Rung>
+<Rung Number="2" Type="N"><Comment><![CDATA[Inspect parts and record results.]]></Comment><Text><![CDATA[JSR(Inspection,0);]]></Text></Rung>
+<Rung Number="3" Type="N"><Comment><![CDATA[Reject station and counters.]]></Comment><Text><![CDATA[JSR(Reject,0);]]></Text></Rung>
+<Rung Number="4" Type="N"><Comment><![CDATA[Fault detection.]]></Comment><Text><![CDATA[JSR(Faults,0);]]></Text></Rung>
+<Rung Number="5" Type="N"><Comment><![CDATA[Outputs.]]></Comment><Text><![CDATA[JSR(Outputs,0);]]></Text></Rung>
+</RLLContent>
+</Routine>
+<Routine Name="Control" Type="RLL">
+<RLLContent>
+<Rung Number="0" Type="N"><Comment><![CDATA[Start / seal-in. Stop, E-stop or any fault drops the line.]]></Comment><Text><![CDATA[[XIC(Start_PB),XIC(Running)]XIC(Stop_PB)XIC(EStop_OK)XIO(Fault)OTE(Running);]]></Text></Rung>
+<Rung Number="1" Type="N"><Comment><![CDATA[Reset a fault only with E-stop healthy, both sensors clear and pusher home.]]></Comment><Text><![CDATA[XIC(Reset_PB)XIC(EStop_OK)XIO(PE_Inspect)XIO(PE_Reject)XIC(Pusher_Home)[OTU(Fault),MOV(0,Fault_Code),OTU(Push),RES(Lost_Tmr)];]]></Text></Rung>
+<Rung Number="2" Type="N"><Comment><![CDATA[Operator has emptied the belt: count what was removed and clear tracking.]]></Comment><Text><![CDATA[XIC(Clear_PB)ONS(ONS_Clear)XIO(Running)[ADD(Removed_Count,Track_Ctrl.POS,Removed_Count),RES(Track_Ctrl)];]]></Text></Rung>
+</RLLContent>
+</Routine>
+<Routine Name="Inspection" Type="RLL">
+<RLLContent>
+<Rung Number="0" Type="N"><Comment><![CDATA[Wait for the part to settle. Not gated by Running, so a restart cannot count it twice.]]></Comment><Text><![CDATA[XIC(PE_Inspect)TON(Settle_Tmr,?,?);]]></Text></Rung>
+<Rung Number="1" Type="N"><Comment><![CDATA[One pulse per part.]]></Comment><Text><![CDATA[XIC(Settle_Tmr.DN)ONS(ONS_Insp)XIC(Running)OTE(Inspect_Now);]]></Text></Rung>
+<Rung Number="2" Type="N"><Comment><![CDATA[Fail unless every check passes.]]></Comment><Text><![CDATA[XIC(Inspect_Now)MOV(2,Result);]]></Text></Rung>
+<Rung Number="3" Type="N"><Comment><![CDATA[Pass.]]></Comment><Text><![CDATA[XIC(Inspect_Now)XIC(Height_OK)XIC(Surface_OK)MOV(1,Result);]]></Text></Rung>
+<Rung Number="4" Type="N"><Comment><![CDATA[No room to track the part: stop.]]></Comment><Text><![CDATA[XIC(Inspect_Now)GEQ(Track_Ctrl.POS,Track_Ctrl.LEN)[OTL(Fault),MOV(3,Fault_Code)];]]></Text></Rung>
+<Rung Number="5" Type="N"><Comment><![CDATA[Store the result and count the part.]]></Comment><Text><![CDATA[XIC(Inspect_Now)LES(Track_Ctrl.POS,Track_Ctrl.LEN)[FFL(Result,Track_FIFO[0],Track_Ctrl,?,?),CTU(Total_Cnt,?,?)];]]></Text></Rung>
+<Rung Number="6" Type="N"><Comment><![CDATA[Re-arm the counter.]]></Comment><Text><![CDATA[XIO(Inspect_Now)OTU(Total_Cnt.CU);]]></Text></Rung>
+</RLLContent>
+</Routine>
+<Routine Name="Reject" Type="RLL">
+<RLLContent>
+<Rung Number="0" Type="N"><Comment><![CDATA[One pulse per part arriving at the reject station.]]></Comment><Text><![CDATA[XIC(PE_Reject)ONS(ONS_Rej)OTE(Reject_Arrival);]]></Text></Rung>
+<Rung Number="1" Type="N"><Comment><![CDATA[A part nobody inspected: stop.]]></Comment><Text><![CDATA[XIC(Reject_Arrival)XIC(Running)EQU(Track_Ctrl.POS,0)[OTL(Fault),MOV(2,Fault_Code)];]]></Text></Rung>
+<Rung Number="2" Type="N"><Comment><![CDATA[Is there a tracked part to take out of the FIFO?]]></Comment><Text><![CDATA[XIC(Reject_Arrival)XIC(Running)GRT(Track_Ctrl.POS,0)OTE(Unload);]]></Text></Rung>
+<Rung Number="3" Type="N"><Comment><![CDATA[Take the oldest result.]]></Comment><Text><![CDATA[XIC(Unload)FFU(Track_FIFO[0],Exit_Result,Track_Ctrl,?,?);]]></Text></Rung>
+<Rung Number="4" Type="N"><Comment><![CDATA[Passed part continues.]]></Comment><Text><![CDATA[XIC(Unload)EQU(Exit_Result,1)CTU(Good_Cnt,?,?);]]></Text></Rung>
+<Rung Number="5" Type="N"><Comment><![CDATA[Failed part: start the reject stroke.]]></Comment><Text><![CDATA[XIC(Unload)EQU(Exit_Result,2)[OTL(Push),CTU(Reject_Cnt,?,?)];]]></Text></Rung>
+<Rung Number="6" Type="N"><Comment><![CDATA[Stroke ends when the pusher reports extended.]]></Comment><Text><![CDATA[XIC(Pusher_Out)OTU(Push);]]></Text></Rung>
+</RLLContent>
+</Routine>
+<Routine Name="Faults" Type="RLL">
+<RLLContent>
+<Rung Number="0" Type="N"><Comment><![CDATA[E-stop.]]></Comment><Text><![CDATA[XIO(EStop_OK)[OTL(Fault),MOV(1,Fault_Code),OTU(Push)];]]></Text></Rung>
+<Rung Number="1" Type="N"><Comment><![CDATA[Restart the lost-part timer at every arrival.]]></Comment><Text><![CDATA[XIC(Reject_Arrival)RES(Lost_Tmr);]]></Text></Rung>
+<Rung Number="2" Type="N"><Comment><![CDATA[Parts in transit but none arriving.]]></Comment><Text><![CDATA[XIC(Running)GRT(Track_Ctrl.POS,0)TON(Lost_Tmr,?,?);]]></Text></Rung>
+<Rung Number="3" Type="N"><Comment><![CDATA[Lost part or jam.]]></Comment><Text><![CDATA[XIC(Lost_Tmr.DN)[OTL(Fault),MOV(4,Fault_Code)];]]></Text></Rung>
+<Rung Number="4" Type="N"><Comment><![CDATA[Inspection sensor covered too long.]]></Comment><Text><![CDATA[XIC(Running)XIC(PE_Inspect)TON(Block_Insp_Tmr,?,?);]]></Text></Rung>
+<Rung Number="5" Type="N"><Comment><![CDATA[Reject sensor covered too long.]]></Comment><Text><![CDATA[XIC(Running)XIC(PE_Reject)TON(Block_Rej_Tmr,?,?);]]></Text></Rung>
+<Rung Number="6" Type="N"><Comment><![CDATA[Blocked sensor.]]></Comment><Text><![CDATA[[XIC(Block_Insp_Tmr.DN),XIC(Block_Rej_Tmr.DN)][OTL(Fault),MOV(5,Fault_Code)];]]></Text></Rung>
+<Rung Number="7" Type="N"><Comment><![CDATA[Pusher told to extend.]]></Comment><Text><![CDATA[XIC(Push)XIO(Pusher_Out)TON(Extend_Tmr,?,?);]]></Text></Rung>
+<Rung Number="8" Type="N"><Comment><![CDATA[Pusher told to retract.]]></Comment><Text><![CDATA[XIO(Push)XIO(Pusher_Home)XIC(EStop_OK)TON(Retract_Tmr,?,?);]]></Text></Rung>
+<Rung Number="9" Type="N"><Comment><![CDATA[Pusher did not move.]]></Comment><Text><![CDATA[[XIC(Extend_Tmr.DN),XIC(Retract_Tmr.DN)][OTL(Fault),MOV(6,Fault_Code),OTU(Push)];]]></Text></Rung>
+</RLLContent>
+</Routine>
+<Routine Name="Outputs" Type="RLL">
+<RLLContent>
+<Rung Number="0" Type="N"><Comment><![CDATA[A fault found this scan stops the belt at once.]]></Comment><Text><![CDATA[XIC(Running)XIO(Fault)OTE(Conveyor);]]></Text></Rung>
+<Rung Number="1" Type="N"><Comment><![CDATA[Pusher.]]></Comment><Text><![CDATA[XIC(Push)XIC(EStop_OK)XIO(Fault)OTE(Reject_Sol);]]></Text></Rung>
+<Rung Number="2" Type="N"><Comment><![CDATA[Green light.]]></Comment><Text><![CDATA[XIC(Conveyor)OTE(Light_Green);]]></Text></Rung>
+<Rung Number="3" Type="N"><Comment><![CDATA[Red light.]]></Comment><Text><![CDATA[XIC(Fault)OTE(Light_Red);]]></Text></Rung>
+</RLLContent>
+</Routine>
+</Routines>
+</Program>
+</Programs>
+</Controller>
+</RSLogix5000Content>
